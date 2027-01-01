@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Course Highest Achievers</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Minimal Header -->
+  <header class="bg-white border-b border-slate-200">
+    <div class="mx-auto max-w-4xl px-4 py-6 sm:px-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">
+          Course Highest Achievers
+        </h1>
+        <p class="mt-1 text-sm text-slate-500">
+          Top 3 students per semester
+        </p>
+      </div>
+
+      <!-- Semester Filter Dropdown (no section filter, no student search) -->
+      <div class="w-full sm:w-56">
+        <label for="semesterSelect" class="block text-xs font-medium text-slate-500 mb-1">
+          Filter Semester
+        </label>
+        <div class="relative">
+          <select
+            id="semesterSelect"
+            class="w-full appearance-none rounded-lg border border-slate-300 bg-white px-3 py-2 pr-8 text-sm font-medium text-slate-800 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+          >
+            <option value="ALL">All Semesters</option>
+          </select>
+          <svg
+            class="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
+    <!-- Subtle Sample Data / Status Notice -->
+    <div id="statusNotice" class="mb-6 hidden rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+      <span id="statusNoticeText">Showing sample data (Fall 2026 – Fall 2023).</span>
+      <button type="button" id="openGuideNoticeBtn" class="font-semibold text-slate-800 underline underline-offset-2 hover:text-slate-600">
+        How to update
+      </button>
+    </div>
+
+    <!-- Error Notice (shown only if live CSV fetch fails) -->
+    <div id="errorNotice" class="mb-6 hidden rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700"></div>
+
+    <!-- Stacked Semester Sections Container -->
+    <div id="semestersContainer" class="space-y-12">
+      <!-- Populated dynamically by JavaScript -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden rounded-lg border border-slate-200 bg-white px-6 py-12 text-center">
+      <p class="text-sm font-medium text-slate-700">No records found for this semester.</p>
+    </div>
+  </main>
+
+  <!-- Minimal Footer -->
+  <footer class="mt-auto border-t border-slate-200 bg-white">
+    <div class="mx-auto max-w-4xl px-4 py-5 sm:px-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-slate-500">
+      <span id="lastUpdated">Academic Leaderboard</span>
+      <button
+        type="button"
+        id="openGuideBtn"
+        class="self-start sm:self-auto font-medium text-slate-600 hover:text-slate-900 underline underline-offset-2"
+      >
+        How to update
+      </button>
+    </div>
+  </footer>
+
+  <!-- Minimal "How to update" Modal -->
+  <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4">
+    <div class="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
+      <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+        <h2 class="text-sm font-semibold text-slate-900">How to update this leaderboard</h2>
+        <button
+          type="button"
+          id="closeGuideBtn"
+          class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          aria-label="Close"
+        >
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-4 px-5 py-5 text-sm text-slate-600">
+        <div>
+          <p class="font-semibold text-slate-900">1. Google Sheet columns (Row 1)</p>
+          <p class="mt-1 text-xs leading-relaxed text-slate-600">
+            Create a Google Sheet with these exact column headers:
+            <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-800">Semester</code>,
+            <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-800">Course</code>,
+            <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-800">Section</code>,
+            <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-800">Rank</code>,
+            <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-800">Name</code>,
+            <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-800">ID</code>,
+            <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-800">Photo</code>,
+            <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-800">Score</code>.
+            <br />
+            <em>Photo</em> and <em>Score</em> are optional — leave them blank to show initials or omit the score.
+          </p>
+        </div>
+
+        <div>
+          <p class="font-semibold text-slate-900">2. Publish as CSV and paste the link</p>
+          <p class="mt-1 text-xs leading-relaxed text-slate-600">
+            In Google Sheets, go to <strong>File &rarr; Share &rarr; Publish to web</strong>, choose your tab and select
+            <strong>Comma-separated values (.csv)</strong>. Copy the link and paste it into:
+            <code class="mt-1 block rounded bg-slate-100 px-2 py-1 font-mono text-slate-800">const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQDDCNxwIG4xRL1zpWa80vDPnS0cDdaSEP0Nh5ZqPf0P5B9Dct_IbAXQEis0feCrkVMPQ7pP97NFjaA/pub?output=csv";</code>
+          </p>
+        </div>
+
+        <div>
+          <p class="font-semibold text-slate-900">3. Show or hide scores</p>
+          <p class="mt-1 text-xs leading-relaxed text-slate-600">
+            At the top of the <code class="font-mono text-slate-800">&lt;script&gt;</code> section, set
+            <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-800">const SHOW_SCORES = true;</code> to display scores (when present), or
+            <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-800">false</code> to hide all scores globally.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-3">
+        <button
+          type="button"
+          id="closeGuideFooterBtn"
+          class="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Script -->
+  <script>
+    // =========================================================================
+    // INSTRUCTOR CONFIGURATION
+    // =========================================================================
+    // 1. Paste your published Google Sheet CSV URL between the quotes.
+    //    Leave empty ("") to preview with built-in sample data (Fall 2026 - Fall 2023).
+    const GOOGLE_SHEET_CSV_URL = "";
+
+    // 2. Toggle to show or hide scores globally.
+    //    When true, a student's score is shown only if a Score value is provided.
+    //    When false, all scores are hidden even if present in the sheet.
+    const SHOW_SCORES = true;
+
+    // =========================================================================
+    // SAMPLE DATA (Fall 2026 down to Fall 2023)
+    // Columns: semester, course, section, rank, name, id, photo (optional), score (optional)
+    // =========================================================================
+    const SAMPLE_DATA = [
+      // Fall 2026
+      { semester: "Fall 2026", course: "CSE 101 - Introduction to Programming", section: "71B", rank: 1, name: "Arafat Rahman", id: "231-15-1012", photo: "", score: "98.5" },
+      { semester: "Fall 2026", course: "CSE 101 - Introduction to Programming", section: "71B", rank: 2, name: "Nusrat Jahan", id: "231-15-1044", photo: "", score: "96.0" },
+      { semester: "Fall 2026", course: "CSE 101 - Introduction to Programming", section: "71B", rank: 3, name: "Tanvir Hasan", id: "231-15-1089", photo: "", score: "94.5" },
+
+      { semester: "Fall 2026", course: "CSE 101 - Introduction to Programming", section: "71C", rank: 1, name: "Tasnim Ferdous", id: "231-15-1120", photo: "", score: "97.0" },
+      { semester: "Fall 2026", course: "CSE 101 - Introduction to Programming", section: "71C", rank: 2, name: "Sajjad Karim", id: "231-15-1152", photo: "", score: "95.5" },
+      { semester: "Fall 2026", course: "CSE 101 - Introduction to Programming", section: "71C", rank: 3, name: "Mim Akter", id: "231-15-1188", photo: "", score: "93.5" },
+
+      { semester: "Fall 2026", course: "CSE 202 - Data Structures", section: "71B", rank: 1, name: "Farhan Mahmud", id: "223-15-2041", photo: "", score: "97.5" },
+      { semester: "Fall 2026", course: "CSE 202 - Data Structures", section: "71B", rank: 2, name: "Jannatul Ferdaus", id: "223-15-2065", photo: "", score: "95.0" },
+      { semester: "Fall 2026", course: "CSE 202 - Data Structures", section: "71B", rank: 3, name: "Sakib Al Mamun", id: "223-15-2092", photo: "", score: "92.5" },
+
+      // Summer 2026
+      { semester: "Summer 2026", course: "CSE 101 - Introduction to Programming", section: "70A", rank: 1, name: "Samiul Haque", id: "222-15-2011", photo: "", score: "97.0" },
+      { semester: "Summer 2026", course: "CSE 101 - Introduction to Programming", section: "70A", rank: 2, name: "Maliha Tabassum", id: "222-15-2038", photo: "", score: "95.5" },
+      { semester: "Summer 2026", course: "CSE 101 - Introduction to Programming", section: "70A", rank: 3, name: "Nayeem Ahmed", id: "222-15-2076", photo: "", score: "93.0" },
+
+      // Spring 2026
+      { semester: "Spring 2026", course: "CSE 202 - Data Structures", section: "69C", rank: 1, name: "Mahmudul Hasan", id: "221-15-3102", photo: "", score: "96.5" },
+      { semester: "Spring 2026", course: "CSE 202 - Data Structures", section: "69C", rank: 2, name: "Anika Bushra", id: "221-15-3119", photo: "", score: "94.0" },
+      { semester: "Spring 2026", course: "CSE 202 - Data Structures", section: "69C", rank: 3, name: "Rafiul Islam", id: "221-15-3154", photo: "", score: "92.5" },
+
+      // Fall 2025
+      { semester: "Fall 2025", course: "CSE 101 - Introduction to Programming", section: "68B", rank: 1, name: "Farhana Akter", id: "213-15-4015", photo: "", score: "99.0" },
+      { semester: "Fall 2025", course: "CSE 101 - Introduction to Programming", section: "68B", rank: 2, name: "Mehedi Karim", id: "213-15-4042", photo: "", score: "96.5" },
+      { semester: "Fall 2025", course: "CSE 101 - Introduction to Programming", section: "68B", rank: 3, name: "Sadia Islam", id: "213-15-4088", photo: "", score: "93.5" },
+
+      // Summer 2025
+      { semester: "Summer 2025", course: "CSE 202 - Data Structures", section: "67A", rank: 1, name: "Fariha Noshin", id: "212-15-5023", photo: "", score: "95.0" },
+      { semester: "Summer 2025", course: "CSE 202 - Data Structures", section: "67A", rank: 2, name: "Ashfaqur Rahman", id: "212-15-5061", photo: "", score: "92.5" },
+      { semester: "Summer 2025", course: "CSE 202 - Data Structures", section: "67A", rank: 3, name: "Zarin Tasnim", id: "212-15-5094", photo: "", score: "91.0" },
+
+      // Spring 2025
+      { semester: "Spring 2025", course: "CSE 101 - Introduction to Programming", section: "66B", rank: 1, name: "Rakibul Alam", id: "211-15-6012", photo: "", score: "97.5" },
+      { semester: "Spring 2025", course: "CSE 101 - Introduction to Programming", section: "66B", rank: 2, name: "Tasnia Chowdhury", id: "211-15-6039", photo: "", score: "95.0" },
+      { semester: "Spring 2025", course: "CSE 101 - Introduction to Programming", section: "66B", rank: 3, name: "Imran Hossain", id: "211-15-6077", photo: "", score: "92.0" },
+
+      // Fall 2024
+      { semester: "Fall 2024", course: "CSE 202 - Data Structures", section: "65C", rank: 1, name: "Lamia Siddique", id: "203-15-7018", photo: "", score: "96.0" },
+      { semester: "Fall 2024", course: "CSE 202 - Data Structures", section: "65C", rank: 2, name: "Shadman Sakib", id: "203-15-7045", photo: "", score: "94.5" },
+      { semester: "Fall 2024", course: "CSE 202 - Data Structures", section: "65C", rank: 3, name: "Sumaiya Yasmin", id: "203-15-7081", photo: "", score: "91.5" },
+
+      // Summer 2024
+      { semester: "Summer 2024", course: "CSE 101 - Introduction to Programming", section: "64A", rank: 1, name: "Tamanna Haque", id: "202-15-8014", photo: "", score: "95.5" },
+      { semester: "Summer 2024", course: "CSE 101 - Introduction to Programming", section: "64A", rank: 2, name: "Raihan Uddin", id: "202-15-8036", photo: "", score: "93.0" },
+      { semester: "Summer 2024", course: "CSE 101 - Introduction to Programming", section: "64A", rank: 3, name: "Nadia Sultana", id: "202-15-8069", photo: "", score: "90.5" },
+
+      // Spring 2024
+      { semester: "Spring 2024", course: "CSE 202 - Data Structures", section: "63B", rank: 1, name: "Kamrul Islam", id: "201-15-9011", photo: "", score: "98.0" },
+      { semester: "Spring 2024", course: "CSE 202 - Data Structures", section: "63B", rank: 2, name: "Sabrina Karim", id: "201-15-9047", photo: "", score: "94.5" },
+      { semester: "Spring 2024", course: "CSE 202 - Data Structures", section: "63B", rank: 3, name: "Fahim Ahmed", id: "201-15-9083", photo: "", score: "92.0" },
+
+      // Fall 2023
+      { semester: "Fall 2023", course: "CSE 101 - Introduction to Programming", section: "62A", rank: 1, name: "Rifat Chowdhury", id: "193-15-1009", photo: "", score: "97.0" },
+      { semester: "Fall 2023", course: "CSE 101 - Introduction to Programming", section: "62A", rank: 2, name: "Tanjila Akter", id: "193-15-1033", photo: "", score: "95.0" },
+      { semester: "Fall 2023", course: "CSE 101 - Introduction to Programming", section: "62A", rank: 3, name: "Sajid Hasan", id: "193-15-1071", photo: "", score: "93.0" },
+    ];
+
+    // =========================================================================
+    // STATE & DOM REFERENCES
+    // =========================================================================
+    let allEntries = [];
+
+    const semesterSelect = document.getElementById("semesterSelect");
+    const semestersContainer = document.getElementById("semestersContainer");
+    const statusNotice = document.getElementById("statusNotice");
+    const errorNotice = document.getElementById("errorNotice");
+    const emptyState = document.getElementById("emptyState");
+    const lastUpdated = document.getElementById("lastUpdated");
+
+    const guideModal = document.getElementById("guideModal");
+    const openGuideBtn = document.getElementById("openGuideBtn");
+    const openGuideNoticeBtn = document.getElementById("openGuideNoticeBtn");
+    const closeGuideBtn = document.getElementById("closeGuideBtn");
+    const closeGuideFooterBtn = document.getElementById("closeGuideFooterBtn");
+
+    // =========================================================================
+    // CSV PARSING HELPERS
+    // =========================================================================
+    function parseCSV(csvText) {
+      const cleanText = csvText.replace(/^\uFEFF/, "");
+      const rows = [];
+      let currentRow = [];
+      let currentField = "";
+      let insideQuotes = false;
+
+      for (let i = 0; i < cleanText.length; i++) {
+        const char = cleanText[i];
+        const nextChar = cleanText[i + 1];
+
+        if (insideQuotes) {
+          if (char === '"' && nextChar === '"') {
+            currentField += '"';
+            i++;
+          } else if (char === '"') {
+            insideQuotes = false;
+          } else {
+            currentField += char;
+          }
+        } else {
+          if (char === '"') {
+            insideQuotes = true;
+          } else if (char === ",") {
+            currentRow.push(currentField.trim());
+            currentField = "";
+          } else if (char === "\r" && nextChar === "\n") {
+            currentRow.push(currentField.trim());
+            rows.push(currentRow);
+            currentRow = [];
+            currentField = "";
+            i++;
+          } else if (char === "\n" || char === "\r") {
+            currentRow.push(currentField.trim());
+            rows.push(currentRow);
+            currentRow = [];
+            currentField = "";
+          } else {
+            currentField += char;
+          }
+        }
+      }
+
+      if (currentField.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentField.trim());
+        rows.push(currentRow);
+      }
+
+      return rows;
+    }
+
+    /** Expected columns: Semester, Course, Section, Rank, Name, ID, Photo, Score */
+    function normalizeCSVRows(rows) {
+      if (!rows || rows.length < 2) return [];
+
+      const headers = rows[0].map((h) => h.toLowerCase().trim());
+      const findCol = (keywords, fallback) => {
+        const idx = headers.findIndex((h) => keywords.some((k) => h === k || h.includes(k)));
+        return idx !== -1 ? idx : fallback;
+      };
+
+      const semIdx = findCol(["semester", "term"], 0);
+      const courseIdx = findCol(["course", "subject"], 1);
+      const secIdx = findCol(["section", "batch"], 2);
+      const rankIdx = findCol(["rank", "position", "place"], 3);
+      const nameIdx = findCol(["name", "student"], 4);
+      const idIdx = findCol(["id", "roll"], 5);
+      const photoIdx = findCol(["photo", "image", "avatar", "url"], 6);
+      const scoreIdx = findCol(["score", "mark", "point"], 7);
+
+      const result = [];
+      for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        const semester = (row[semIdx] || "").trim();
+        const course = (row[courseIdx] || "General Course").trim();
+        const section = (row[secIdx] || "").trim();
+        const rawRank = parseInt((row[rankIdx] || "").replace(/[^\d]/g, ""), 10);
+        const name = (row[nameIdx] || "").trim();
+        const id = (row[idIdx] || "").trim();
+        const photo = (row[photoIdx] || "").trim();
+        const score = (row[scoreIdx] || "").trim();
+
+        if (!semester || !name) continue;
+
+        result.push({
+          semester,
+          course,
+          section,
+          rank: Number.isNaN(rawRank) ? 99 : rawRank,
+          name,
+          id,
+          photo,
+          score,
+        });
+      }
+      return result;
+    }
+
+    // =========================================================================
+    // FORMATTING & SORTING HELPERS
+    // =========================================================================
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function getSemesterSortKey(semesterStr) {
+      const s = semesterStr.toLowerCase();
+      const yearMatch = s.match(/(20\d{2})/);
+      const year = yearMatch ? parseInt(yearMatch[1], 10) : 0;
+
+      let termOrder = 0;
+      if (s.includes("fall") || s.includes("autumn") || s.includes("winter")) termOrder = 3;
+      else if (s.includes("summer") || s.includes("mid")) termOrder = 2;
+      else if (s.includes("spring")) termOrder = 1;
+
+      return year * 10 + termOrder;
+    }
+
+    function formatOrdinalRank(rank) {
+      if (rank === 1) return "1st";
+      if (rank === 2) return "2nd";
+      if (rank === 3) return "3rd";
+      return `${rank}th`;
+    }
+
+    function getInitials(name) {
+      const parts = name.trim().split(/\s+/);
+      if (!parts.length) return "?";
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function getRankTheme(rank) {
+      if (rank === 1) {
+        return {
+          card: "border-amber-300 bg-gradient-to-b from-amber-50/80 to-white shadow-sm",
+          headerBorder: "border-amber-200/70",
+          badge: "bg-amber-100 text-amber-800 border-amber-300",
+          avatar: "border-amber-300 bg-amber-50 text-amber-800",
+          medal: "🥇",
+        };
+      }
+      if (rank === 2) {
+        return {
+          card: "border-slate-300 bg-gradient-to-b from-slate-100/80 to-white shadow-sm",
+          headerBorder: "border-slate-200",
+          badge: "bg-slate-100 text-slate-700 border-slate-300",
+          avatar: "border-slate-300 bg-slate-100 text-slate-700",
+          medal: "🥈",
+        };
+      }
+      if (rank === 3) {
+        return {
+          card: "border-orange-300 bg-gradient-to-b from-orange-50/80 to-white shadow-sm",
+          headerBorder: "border-orange-200/70",
+          badge: "bg-orange-100 text-orange-800 border-orange-300",
+          avatar: "border-orange-300 bg-orange-50 text-orange-800",
+          medal: "🥉",
+        };
+      }
+      return {
+        card: "border-slate-200 bg-white",
+        headerBorder: "border-slate-100",
+        badge: "bg-slate-100 text-slate-700 border-slate-200",
+        avatar: "border-slate-200 bg-slate-100 text-slate-500",
+        medal: "",
+      };
+    }
+
+    function renderCardHTML(student) {
+      const rankLabel = formatOrdinalRank(student.rank);
+      const theme = getRankTheme(student.rank);
+      const initials = escapeHTML(getInitials(student.name));
+      const hasPhoto = Boolean(student.photo && student.photo.trim() !== "");
+      const showScore = SHOW_SCORES && student.score !== undefined && student.score !== null && String(student.score).trim() !== "";
+
+      // Clean circular photo with automatic fallback to initials if URL is empty or fails to load
+      const photoHTML = hasPhoto
+        ? `
+          <div class="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 ${theme.avatar}">
+            <img
+              src="${escapeHTML(student.photo)}"
+              alt="${escapeHTML(student.name)}"
+              class="h-full w-full object-cover"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+            />
+            <div style="display:none;" class="h-full w-full items-center justify-center text-base font-semibold">
+              ${initials}
+            </div>
+          </div>
+        `
+        : `
+          <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 ${theme.avatar} text-base font-semibold">
+            ${initials}
+          </div>
+        `;
+
+      return `
+        <article class="rounded-xl border ${theme.card} p-5 transition hover:shadow-md">
+          <div class="mb-4 flex items-center justify-between border-b ${theme.headerBorder} pb-2.5">
+            <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${theme.badge}">
+              ${theme.medal ? `<span aria-hidden="true">${theme.medal}</span>` : ""}
+              <span>${escapeHTML(rankLabel)}</span>
+            </span>
+            ${showScore ? `<span class="text-xs font-semibold text-slate-900">Score: ${escapeHTML(student.score)}</span>` : ""}
+          </div>
+
+          <div class="flex items-center gap-4">
+            ${photoHTML}
+            <div class="min-w-0">
+              <h3 class="truncate text-base font-semibold text-slate-900">
+                ${escapeHTML(student.name)}
+              </h3>
+              ${student.id ? `<p class="mt-0.5 text-sm text-slate-500 font-normal">ID: ${escapeHTML(student.id)}</p>` : ""}
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderSemesters() {
+      const selectedSemester = semesterSelect.value;
+
+      // Group records strictly: Semester -> Course -> Section
+      const grouped = new Map();
+      allEntries.forEach((entry) => {
+        if (!grouped.has(entry.semester)) {
+          grouped.set(entry.semester, new Map());
+        }
+        const coursesMap = grouped.get(entry.semester);
+        const courseKey = entry.course || "General Course";
+        if (!coursesMap.has(courseKey)) {
+          coursesMap.set(courseKey, new Map());
+        }
+        const sectionsMap = coursesMap.get(courseKey);
+        const sectionKey = entry.section || "General Section";
+        if (!sectionsMap.has(sectionKey)) {
+          sectionsMap.set(sectionKey, []);
+        }
+        sectionsMap.get(sectionKey).push(entry);
+      });
+
+      // Sort semester names newest first
+      const sortedSemesters = [...grouped.keys()].sort((a, b) => {
+        const diff = getSemesterSortKey(b) - getSemesterSortKey(a);
+        return diff !== 0 ? diff : a.localeCompare(b);
+      });
+
+      const semestersToShow =
+        selectedSemester === "ALL"
+          ? sortedSemesters
+          : sortedSemesters.filter((sem) => sem === selectedSemester);
+
+      if (semestersToShow.length === 0) {
+        semestersContainer.innerHTML = "";
+        emptyState.classList.remove("hidden");
+        return;
+      }
+
+      emptyState.classList.add("hidden");
+
+      semestersContainer.innerHTML = semestersToShow
+        .map((semesterName) => {
+          const coursesMap = grouped.get(semesterName);
+          const sortedCourses = [...coursesMap.keys()].sort((a, b) => a.localeCompare(b));
+
+          const coursesHTML = sortedCourses
+            .map((courseName) => {
+              const sectionsMap = coursesMap.get(courseName);
+              const sortedSections = [...sectionsMap.keys()].sort((a, b) => a.localeCompare(b));
+
+              const sectionsHTML = sortedSections
+                .map((sectionName) => {
+                  const students = sectionsMap
+                    .get(sectionName)
+                    .slice()
+                    .sort((a, b) => a.rank - b.rank)
+                    .slice(0, 3);
+
+                  const cardsHTML = students.map(renderCardHTML).join("");
+
+                  return `
+                    <div class="mt-4">
+                      <h4 class="mb-3 text-sm font-semibold text-slate-600">
+                        Section ${escapeHTML(sectionName)}
+                      </h4>
+                      <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        ${cardsHTML}
+                      </div>
+                    </div>
+                  `;
+                })
+                .join("");
+
+              return `
+                <div class="mt-6 first:mt-4 rounded-xl border border-slate-200/80 bg-white/60 p-5">
+                  <h3 class="text-base font-semibold tracking-tight text-slate-800 border-b border-slate-200 pb-2">
+                    ${escapeHTML(courseName)}
+                  </h3>
+                  <div class="space-y-6">
+                    ${sectionsHTML}
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+
+          return `
+            <section class="border-b border-slate-200 pb-10 last:border-b-0 last:pb-0">
+              <div class="mb-2">
+                <h2 class="text-xl font-bold tracking-tight text-slate-900">
+                  ${escapeHTML(semesterName)}
+                </h2>
+              </div>
+              <div>
+                ${coursesHTML}
+              </div>
+            </section>
+          `;
+        })
+        .join("");
+    }
+
+    function populateSemesterDropdown() {
+      const previousValue = semesterSelect.value;
+      const semesters = [...new Set(allEntries.map((e) => e.semester))];
+      semesters.sort((a, b) => {
+        const diff = getSemesterSortKey(b) - getSemesterSortKey(a);
+        return diff !== 0 ? diff : a.localeCompare(b);
+      });
+
+      semesterSelect.innerHTML = `<option value="ALL">All Semesters</option>`;
+      semesters.forEach((sem) => {
+        const option = document.createElement("option");
+        option.value = sem;
+        option.textContent = sem;
+        semesterSelect.appendChild(option);
+      });
+
+      if (previousValue && (previousValue === "ALL" || semesters.includes(previousValue))) {
+        semesterSelect.value = previousValue;
+      } else {
+        semesterSelect.value = "ALL";
+      }
+    }
+
+    // =========================================================================
+    // DATA LOADING
+    // =========================================================================
+    async function loadData() {
+      errorNotice.classList.add("hidden");
+      const url = (GOOGLE_SHEET_CSV_URL || "").trim();
+
+      if (!url) {
+        allEntries = [...SAMPLE_DATA];
+        statusNotice.classList.remove("hidden");
+        populateSemesterDropdown();
+        renderSemesters();
+        return;
+      }
+
+      try {
+        const cacheBuster = url.includes("?") ? `&_t=${Date.now()}` : `?_t=${Date.now()}`;
+        const response = await fetch(url + cacheBuster, { cache: "no-store" });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const csvText = await response.text();
+        const rows = parseCSV(csvText);
+        const normalized = normalizeCSVRows(rows);
+
+        if (normalized.length === 0) {
+          throw new Error("No valid rows found in CSV.");
+        }
+
+        allEntries = normalized;
+        statusNotice.classList.add("hidden");
+        lastUpdated.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+      } catch (err) {
+        allEntries = [...SAMPLE_DATA];
+        statusNotice.classList.remove("hidden");
+        errorNotice.textContent = `Could not load Google Sheet CSV (${err.message}). Showing sample data.`;
+        errorNotice.classList.remove("hidden");
+      }
+
+      populateSemesterDropdown();
+      renderSemesters();
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    semesterSelect.addEventListener("change", renderSemesters);
+
+    function openGuide() {
+      guideModal.classList.remove("hidden");
+      guideModal.classList.add("flex");
+    }
+    function closeGuide() {
+      guideModal.classList.add("hidden");
+      guideModal.classList.remove("flex");
+    }
+
+    openGuideBtn.addEventListener("click", openGuide);
+    openGuideNoticeBtn.addEventListener("click", openGuide);
+    closeGuideBtn.addEventListener("click", closeGuide);
+    closeGuideFooterBtn.addEventListener("click", closeGuide);
+    guideModal.addEventListener("click", (e) => {
+      if (e.target === guideModal) closeGuide();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !guideModal.classList.contains("hidden")) {
+        closeGuide();
+      }
+    });
+
+    document.addEventListener("DOMContentLoaded", loadData);
+  </script>
+</body>
+</html>
