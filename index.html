@@ -140,7 +140,7 @@
           <p class="mt-1 text-xs leading-relaxed text-slate-600">
             In Google Sheets, go to <strong>File &rarr; Share &rarr; Publish to web</strong>, choose your tab and select
             <strong>Comma-separated values (.csv)</strong>. Copy the link and paste it into:
-            <code class="mt-1 block rounded bg-slate-100 px-2 py-1 font-mono text-slate-800">const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQDDCNxwIG4xRL1zpWa80vDPnS0cDdaSEP0Nh5ZqPf0P5B9Dct_IbAXQEis0feCrkVMPQ7pP97NFjaA/pub?output=csv";</code>
+            <code class="mt-1 block rounded bg-slate-100 px-2 py-1 font-mono text-slate-800">const GOOGLE_SHEET_CSV_URL = "YOUR_CSV_LINK";</code>
           </p>
         </div>
 
@@ -173,7 +173,7 @@
     // =========================================================================
     // 1. Paste your published Google Sheet CSV URL between the quotes.
     //    Leave empty ("") to preview with built-in sample data (Fall 2026 - Fall 2023).
-    const GOOGLE_SHEET_CSV_URL = "";
+    const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQDDCNxwIG4xRL1zpWa80vDPnS0cDdaSEP0Nh5ZqPf0P5B9Dct_IbAXQEis0feCrkVMPQ7pP97NFjaA/pub?output=csv";
 
     // 2. Toggle to show or hide scores globally.
     //    When true, a student's score is shown only if a Score value is provided.
@@ -644,17 +644,14 @@
         const rows = parseCSV(csvText);
         const normalized = normalizeCSVRows(rows);
 
-        if (normalized.length === 0) {
-          throw new Error("No valid rows found in CSV.");
-        }
-
+        // Live sheet is connected: show actual rows (even if empty, do NOT fall back to sample data)
         allEntries = normalized;
         statusNotice.classList.add("hidden");
         lastUpdated.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
       } catch (err) {
-        allEntries = [...SAMPLE_DATA];
-        statusNotice.classList.remove("hidden");
-        errorNotice.textContent = `Could not load Google Sheet CSV (${err.message}). Showing sample data.`;
+        allEntries = [];
+        statusNotice.classList.add("hidden");
+        errorNotice.textContent = `Could not load Google Sheet CSV (${err.message}).`;
         errorNotice.classList.remove("hidden");
       }
 
